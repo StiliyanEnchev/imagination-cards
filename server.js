@@ -25,7 +25,7 @@ const q = {
   addGame: db.prepare('UPDATE users SET games = games + 1 WHERE id = ?'),
   addWin: db.prepare('UPDATE users SET wins = wins + 1 WHERE id = ?'),
 };
-
+process.on('exit', () => db.close());
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
