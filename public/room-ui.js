@@ -15,14 +15,12 @@ function updateRoomHeader() {
   const roomLabel = document.querySelector('header.top .code');
   if (!roomLabel) return;
 
-  // Keep the underlying invite code stable, while the displayed name reflects
-  // the current room size on every client's room view.
+  // Keep the invite code internally; display a stable animalBrains name.
   const roomCode = roomLabel.dataset.roomCode || roomLabel.textContent.trim();
   roomLabel.dataset.roomCode = roomCode;
   let hash = 0;
   for (const char of roomCode) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  const playerCount = document.querySelectorAll('.players li').length;
-  const roomName = `${animals[hash % animals.length]}brain${playerCount}`;
+  const roomName = `${animals[hash % animals.length]}Brains`;
   if (roomLabel.textContent !== roomName) roomLabel.textContent = roomName;
   roomLabel.title = 'Room name. Share the invite link to let friends join.';
   roomLabel.setAttribute('aria-label', `Room ${roomName}`);
