@@ -67,6 +67,34 @@ app.post('/api/me', (req, res) => {
   res.json(publicUser(u));
 });
 
+// ---------- Room names ----------
+const roomAnimals = [
+  'ant', 'badger', 'bat', 'bear', 'beaver', 'bee', 'bison', 'boar', 'bull', 'camel',
+  'cat', 'cheetah', 'chicken', 'cow', 'crab', 'crane', 'crow', 'deer', 'dog', 'dolphin',
+  'donkey', 'dove', 'dragon', 'duck', 'eagle', 'eel', 'elephant', 'falcon', 'ferret', 'finch',
+  'fish', 'fox', 'frog', 'gecko', 'gerbil', 'goat', 'goose', 'gopher', 'hawk', 'hedgehog',
+  'hippo', 'horse', 'hyena', 'ibis', 'iguana', 'jaguar', 'koala', 'lemur', 'lion', 'llama',
+  'lobster', 'lynx', 'mole', 'monkey', 'moose', 'mouse', 'mule', 'newt', 'otter', 'owl',
+  'ox', 'panda', 'parrot', 'peacock', 'pelican', 'penguin', 'pig', 'pigeon', 'pony', 'poodle',
+  'puffin', 'rabbit', 'raccoon', 'ram', 'rat', 'raven', 'rhino', 'robin', 'rooster', 'seal',
+  'shark', 'sheep', 'skunk', 'sloth', 'snake', 'sparrow', 'squid', 'swan', 'tiger', 'toad',
+  'trout', 'turkey', 'turtle', 'viper', 'walrus', 'weasel', 'whale', 'wolf', 'wombat', 'yak', 'zebra'
+];
+
+function makeRoomName(code) {
+  let hash = 0;
+  for (const char of code) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const base = `${roomAnimals[hash % roomAnimals.length]}Brains`;
+  let name = base;
+  let suffix = 1;
+  for (const room of rooms.values()) {
+    if (room.name === name) {
+      name = `${base}${suffix++}`;
+    }
+  }
+  return name;
+}
+
 // ---------- Game helpers ----------
 const rnd = (n) => crypto.randomInt(n);
 function newCode() {
@@ -84,7 +112,7 @@ const connected = (room) => room.players.filter((p) => p.connected);
 
 function view(room, uid) {
   const v = {
-    code: room.code, phase: room.phase, hostId: room.hostId, target: room.target, round: room.round,
+    code: room.code, name: room.name, phase: room.phase, hostId: room.hostId, target: room.target, round: room.round,
     you: uid, writerId: room.writerId, prompt: room.prompt, message: room.message, minPlayers: MIN_PLAYERS,
     msLeft: room.deadline ? Math.max(0, room.deadline - Date.now()) : 0,
     players: room.players.map((p) => ({
@@ -236,8 +264,10 @@ io.on('connection', (socket) => {
   socket.on('room:create', (_, cb) => {
     const old = myRoom();
     if (old) leaveRoom(old, user.id);
+    const code = newCode();
     const room = {
-      code: newCode(), hostId: user.id, players: [{ id: user.id, name: user.name, avatar: user.avatar, score: 0, connected: true }],
+      code, name: makeRoomName(code), hostId: user.id,
+      players: [{ id: user.id, name: user.name, avatar: user.avatar, score: 0, connected: true }],
       phase: 'lobby', round: 0, target: 10, writerId: null, writerIdx: -1, prompt: '', answers: new Map(),
       shuffled: [], deadline: 0, timer: null, winner: null, gameOver: false, message: '',
     };
@@ -248,9 +278,12 @@ io.on('connection', (socket) => {
   });
 
   socket.on('room:join', (data, cb) => {
-    const code = String((data && data.code) || '').trim().toUpperCase();
-    const room = rooms.get(code);
-    if (!room) return reply(cb, { error: 'Room not found. Check the code.' });
+    const lookup = String((data && (data.code || data.name)) || '').trim().toUpperCase();
+    let room = rooms.get(lookup);
+    if (!room) {
+      room = [...rooms.values()].find((candidate) => candidate.name.toUpperCase() === lookup);
+    }
+    if (!room) return reply(cb, { error: 'Room not found. Check the name or code.' });
     const old = myRoom();
     if (old && old !== room) leaveRoom(old, user.id);
     let p = room.players.find((x) => x.id === user.id);
@@ -261,7 +294,7 @@ io.on('connection', (socket) => {
     }
     p.connected = true;
     clearTimeout(room.cleanup);
-    userRoom.set(user.id, code);
+    userRoom.set(user.id, room.code);
     broadcast(room);
     reply(cb, { ok: true });
   });

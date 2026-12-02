@@ -4,7 +4,7 @@ const AVATARS = ['🦊', '🐸', '🐼', '🦉', '🐙', '🦄', '🐧', '🐻',
 let token = localStorage.getItem('imc_token');
 let me = null, socket = null, state = null, tickTimer = null;
 let selectedAvatar = AVATARS[0];
-let pendingRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+let pendingRoom = (new URLSearchParams(location.search).get('room') || '').trim();
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function toast(msg) {
@@ -23,12 +23,11 @@ const sentence = (prompt, fill) => {
   return esc(a) + (fill == null ? '<span class="blank">_____</span>' : '<span class="fill">' + esc(fill) + '</span>') + esc(rest.join('___'));
 };
 
-// ---------- Boot / auth ----------
 function connect() {
   socket = io({ auth: { token } });
   socket.on('connect', () => {
     if (pendingRoom) {
-      socket.emit('room:join', { code: pendingRoom }, err);
+      socket.emit('room:join', { code: pendingRoom, name: pendingRoom }, err);
       pendingRoom = ''; history.replaceState(null, '', '/');
     }
   });
@@ -54,7 +53,6 @@ async function auth(kind) {
 if (token) api('/api/me', { token }).then((u) => { me = u; selectedAvatar = u.avatar || AVATARS[0]; connect(); }).catch(() => { token = null; render(); });
 else render();
 
-// ---------- Views ----------
 function authHtml() {
   const choices = AVATARS.map((avatar) => `<button type="button" class="avatar-choice ${avatar === selectedAvatar ? 'selected' : ''}" data-act="avatar" data-avatar="${avatar}" aria-label="Choose avatar">${avatar}</button>`).join('');
   return `<div class="card center"><h1>Imagination Cards</h1>
@@ -68,8 +66,8 @@ function homeHtml() {
   return `<div class="card center"><h1>Hi, <span class="profile-avatar" aria-hidden="true">${esc(me.avatar || AVATARS[0])}</span> ${esc(me.name)}</h1>
   <p>${me.wins} wins in ${me.games} games</p>
   <button data-act="create" style="width:100%">Create a room</button>
-  <p>or join with a code</p>
-  <input id="code" maxlength="5" placeholder="ROOM CODE" style="text-transform:uppercase;text-align:center">
+  <p>or join with a code or room name</p>
+  <input id="code" maxlength="24" placeholder="ROOM NAME OR CODE" style="text-transform:uppercase;text-align:center">
   <div class="row"><button class="ghost" data-act="join">Join room</button><button class="ghost" data-act="logout">Log out</button></div></div>`;
 }
 function roomHtml(s) {
@@ -81,7 +79,7 @@ function roomHtml(s) {
   const conn = s.players.filter((p) => p.connected);
   let main = '';
   if (s.phase === 'lobby') {
-    const link = location.origin + '/?room=' + s.code;
+    const link = location.origin + '/?room=' + encodeURIComponent(s.name);
     main = `${banner}<h2>Waiting room</h2><p class="mute">Send this link to your friends. You need at least ${s.minPlayers} players.</p>
     <div class="invite"><input readonly id="link" value="${esc(link)}"><button data-act="copy">Copy</button></div>
     ${isHost ? `<div class="row"><select data-act="target"><option value="5" ${s.target === 5 ? 'selected' : ''}>First to 5 points</option><option value="10" ${s.target === 10 ? 'selected' : ''}>First to 10 points</option><option value="15" ${s.target === 15 ? 'selected' : ''}>First to 15 points</option></select>
@@ -111,26 +109,21 @@ function roomHtml(s) {
     const w = s.reveal.options.find((o) => o.id === s.reveal.optionId);
     main = `<h2>${esc(w.avatar || AVATARS[0])} ${esc(w.name)} wins the round</h2><p class="sentence">${sentence(s.prompt, w.text)}</p>` +
       s.reveal.options.map((o) => `<div class="opt ${o.id === w.id ? 'win' : ''}">${esc(o.text)}<small>${esc(o.avatar || AVATARS[0])} ${esc(o.name)}</small></div>`).join('') +
-      (s.reveal.gameOver ? '<p class="big">That is the game!</p>' : '<p class="mute">Next round starting…</p>');
+      (s.reveal.gameOver ? '<p class="big">That is the game!</p>' : '<p class="mute">Next round starting…</p>`);
   } else if (s.phase === 'ended') {
     main = `<h2>Game over</h2><p class="big">${esc(s.champion ? `${s.champion.avatar || AVATARS[0]} ${s.champion.name}` : '')} wins!</p>` +
-      (isHost ? '<div class="row"><button data-act="again">Play again</button></div>' : '<p class="mute">Waiting for the host to start a new game…</p>');
+      (isHost ? '<div class="row"><button data-act="again">Play again</button></div>' : '<p class="mute">Waiting for the host to start a new game…</p>`);
   }
   const board = [...s.players].sort((a, b) => b.score - a.score).map((p) =>
     `<li class="${p.connected ? '' : 'off'}"><span class="player-name"><span class="player-avatar" aria-hidden="true">${esc(p.avatar || AVATARS[0])}</span><span>${esc(p.name)}${p.id === s.hostId ? '<small class="tag"> Host</small>' : ''}</span></span><strong>${p.score}</strong></li>`).join('');
-  return `<header class="top"><div><span class="code">${s.code}</span> <span class="meta">${s.phase === 'lobby' ? '' : 'Round ' + s.round + ', first to ' + s.target}</span></div>
+  return `<header class="top"><div><span class="code">${esc(s.name)}</span> <span class="meta">${s.phase === 'lobby' ? '' : 'Round ' + s.round + ', first to ' + s.target}</span></div>
   <button class="ghost" data-act="leave">Leave room</button></header>
   <div class="grid"><section class="card">${main}</section><aside class="card"><h3>Players</h3><ul class="players">${board}</ul></aside></div>`;
 }
 
 function render() {
   clearInterval(tickTimer);
-  const keep = $('#inp'), key = state ? state.phase + state.round : '';
-  const saved = keep && app.dataset.key === key ? { v: keep.value, f: document.activeElement === keep } : null;
   app.innerHTML = !me ? authHtml() : state ? roomHtml(state) : homeHtml();
-  app.dataset.key = key;
-  const inp = $('#inp');
-  if (inp && state && state.myAnswer && state.phase === 'answering') inp.value = state.myAnswer;
   tick(); tickTimer = setInterval(tick, 250);
 }
 function tick() {
@@ -139,7 +132,6 @@ function tick() {
   });
 }
 
-// ---------- Actions ----------
 app.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b || b.tagName === 'SELECT') return;
@@ -156,7 +148,7 @@ app.addEventListener('click', (e) => {
   else if (a === 'register' || a === 'login') auth(a);
   else if (a === 'logout') logout();
   else if (a === 'create') socket.emit('room:create', null, err);
-  else if (a === 'join') socket.emit('room:join', { code: $('#code').value }, err);
+  else if (a === 'join') socket.emit('room:join', { code: $('#code').value, name: $('#code').value }, err);
   else if (a === 'leave') socket.emit('room:leave');
   else if (a === 'start') socket.emit('game:start', null, err);
   else if (a === 'again') socket.emit('game:again');
