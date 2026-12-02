@@ -1,0 +1,4 @@
+#music-toggle{position:fixed;right:18px;bottom:18px;z-index:1000;padding:10px 14px;border:1px solid #53677a;border-radius:999px;background:var(--panel2,#233345);color:var(--ink,#f3f1ea);box-shadow:0 4px 16px #0006;font-size:.95rem}
+#music-toggle:hover{background:#2e445b}
+#music-toggle:focus-visible{outline:3px solid var(--gold,#ffc93c);outline-offset:3px}
+@media(max-width:480px){#music-toggle{right:12px;bottom:12px;padding:9px 12px}}

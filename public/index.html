@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Imagination Cards</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="music.css">
 </head>
 <body>
 <div id="app"></div>
 <div id="toast" role="status"></div>
+<button id="music-toggle" type="button" aria-label="Play background music" aria-pressed="false">▶ Play music</button>
+<audio id="background-music" src="/andriih-playful-playful-music-614070.mp3" loop preload="auto"></audio>
 <script src="/socket.io/socket.io.js"></script>
+<script src="music.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
