@@ -8,20 +8,27 @@ const { DatabaseSync } = require('node:sqlite');
 const PORT = process.env.PORT || 3000;
 const WRITE_MS = 60000, ANSWER_MS = 60000, JUDGE_MS = 60000, REVEAL_MS = 7000;
 const MIN_PLAYERS = 3, MAX_PLAYERS = 10;
+const AVATARS = ['🦊', '🐸', '🐼', '🦉', '🐙', '🦄', '🐧', '🐻', '🐵', '🐱', '🐲', '🦖'];
+const DEFAULT_AVATAR = AVATARS[0];
 
-// ---------- Database (usernames only) ----------
+// ---------- Database ----------
 const db = new DatabaseSync(process.env.DB_PATH || path.join(__dirname, 'data.db'));
 db.exec(`CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT UNIQUE COLLATE NOCASE NOT NULL,
   token TEXT NOT NULL,
   wins INTEGER NOT NULL DEFAULT 0,
-  games INTEGER NOT NULL DEFAULT 0
+  games INTEGER NOT NULL DEFAULT 0,
+  avatar TEXT NOT NULL DEFAULT '${DEFAULT_AVATAR}'
 )`);
+// Add the avatar column to databases created before avatars were introduced.
+if (!db.prepare('PRAGMA table_info(users)').all().some((column) => column.name === 'avatar')) {
+  db.exec(`ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT '${DEFAULT_AVATAR}'`);
+}
 const q = {
   byName: db.prepare('SELECT * FROM users WHERE name = ?'),
   byToken: db.prepare('SELECT * FROM users WHERE token = ?'),
-  insert: db.prepare('INSERT INTO users (name, token) VALUES (?, ?)'),
+  insert: db.prepare('INSERT INTO users (name, token, avatar) VALUES (?, ?, ?)'),
   addGame: db.prepare('UPDATE users SET games = games + 1 WHERE id = ?'),
   addWin: db.prepare('UPDATE users SET wins = wins + 1 WHERE id = ?'),
 };
@@ -38,13 +45,15 @@ const userRoom = new Map(); // userId -> code
 
 // ---------- Accounts ----------
 const validName = (n) => typeof n === 'string' && /^[\p{L}\p{N}_ -]{2,16}$/u.test(n.trim());
-const publicUser = (u) => ({ token: u.token, name: u.name, wins: u.wins, games: u.games });
+const validAvatar = (avatar) => AVATARS.includes(avatar);
+const publicUser = (u) => ({ token: u.token, name: u.name, avatar: validAvatar(u.avatar) ? u.avatar : DEFAULT_AVATAR, wins: u.wins, games: u.games });
 
 app.post('/api/register', (req, res) => {
   const name = String(req.body.name || '').trim();
   if (!validName(name)) return res.status(400).json({ error: 'Use 2-16 letters, numbers, spaces, _ or -.' });
   if (q.byName.get(name)) return res.status(409).json({ error: 'That name is taken. Log in instead.' });
-  q.insert.run(name, crypto.randomBytes(24).toString('hex'));
+  const avatar = validAvatar(req.body.avatar) ? req.body.avatar : DEFAULT_AVATAR;
+  q.insert.run(name, crypto.randomBytes(24).toString('hex'), avatar);
   res.json(publicUser(q.byName.get(name)));
 });
 app.post('/api/login', (req, res) => {
@@ -71,6 +80,7 @@ function shuffle(a) {
   return a;
 }
 const nameOf = (room, uid) => (room.players.find((p) => p.id === uid) || {}).name || '?';
+const avatarOf = (room, uid) => (room.players.find((p) => p.id === uid) || {}).avatar || DEFAULT_AVATAR;
 const connected = (room) => room.players.filter((p) => p.connected);
 
 function view(room, uid) {
@@ -79,7 +89,7 @@ function view(room, uid) {
     you: uid, writerId: room.writerId, prompt: room.prompt, message: room.message, minPlayers: MIN_PLAYERS,
     msLeft: room.deadline ? Math.max(0, room.deadline - Date.now()) : 0,
     players: room.players.map((p) => ({
-      id: p.id, name: p.name, score: p.score, connected: p.connected,
+      id: p.id, name: p.name, avatar: p.avatar || DEFAULT_AVATAR, score: p.score, connected: p.connected,
       answered: room.phase === 'answering' && room.answers.has(p.id),
     })),
   };
@@ -88,12 +98,12 @@ function view(room, uid) {
   if (room.phase === 'reveal') {
     v.reveal = {
       optionId: room.winner.optionId, winnerId: room.winner.uid, gameOver: room.gameOver,
-      options: room.shuffled.map((o) => ({ id: o.id, text: o.text, name: nameOf(room, o.uid) })),
+      options: room.shuffled.map((o) => ({ id: o.id, text: o.text, name: nameOf(room, o.uid), avatar: avatarOf(room, o.uid) })),
     };
   }
   if (room.phase === 'ended') {
     const top = [...room.players].sort((a, b) => b.score - a.score)[0];
-    v.champion = top ? { id: top.id, name: top.name } : null;
+    v.champion = top ? { id: top.id, name: top.name, avatar: top.avatar || DEFAULT_AVATAR } : null;
   }
   return v;
 }
@@ -205,7 +215,7 @@ function leaveRoom(room, uid) {
 io.use((socket, next) => {
   const u = q.byToken.get(String((socket.handshake.auth || {}).token || ''));
   if (!u) return next(new Error('auth'));
-  socket.user = { id: u.id, name: u.name };
+  socket.user = { id: u.id, name: u.name, avatar: validAvatar(u.avatar) ? u.avatar : DEFAULT_AVATAR };
   next();
 });
 
@@ -228,7 +238,7 @@ io.on('connection', (socket) => {
     const old = myRoom();
     if (old) leaveRoom(old, user.id);
     const room = {
-      code: newCode(), hostId: user.id, players: [{ id: user.id, name: user.name, score: 0, connected: true }],
+      code: newCode(), hostId: user.id, players: [{ id: user.id, name: user.name, avatar: user.avatar, score: 0, connected: true }],
       phase: 'lobby', round: 0, target: 10, writerId: null, writerIdx: -1, prompt: '', answers: new Map(),
       shuffled: [], deadline: 0, timer: null, winner: null, gameOver: false, message: '',
     };
@@ -247,7 +257,7 @@ io.on('connection', (socket) => {
     let p = room.players.find((x) => x.id === user.id);
     if (!p) {
       if (room.players.length >= MAX_PLAYERS) return reply(cb, { error: 'This room is full.' });
-      p = { id: user.id, name: user.name, score: 0, connected: true };
+      p = { id: user.id, name: user.name, avatar: user.avatar, score: 0, connected: true };
       room.players.push(p);
     }
     p.connected = true;
