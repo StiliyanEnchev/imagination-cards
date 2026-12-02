@@ -1,7 +1,9 @@
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
+const AVATARS = ['🦊', '🐸', '🐼', '🦉', '🐙', '🦄', '🐧', '🐻', '🐵', '🐱', '🐲', '🦖'];
 let token = localStorage.getItem('imc_token');
 let me = null, socket = null, state = null, tickTimer = null;
+let selectedAvatar = AVATARS[0];
 let pendingRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,24 +44,28 @@ function logout() {
 async function auth(kind) {
   const name = ($('#name').value || '').trim();
   try {
-    me = await api('/api/' + kind, { name });
+    const details = kind === 'register' ? { name, avatar: selectedAvatar } : { name };
+    me = await api('/api/' + kind, details);
+    selectedAvatar = me.avatar || AVATARS[0];
     token = me.token; localStorage.setItem('imc_token', token);
     connect();
   } catch (e) { toast(e.message); }
 }
-if (token) api('/api/me', { token }).then((u) => { me = u; connect(); }).catch(() => { token = null; render(); });
+if (token) api('/api/me', { token }).then((u) => { me = u; selectedAvatar = u.avatar || AVATARS[0]; connect(); }).catch(() => { token = null; render(); });
 else render();
 
 // ---------- Views ----------
 function authHtml() {
+  const choices = AVATARS.map((avatar) => `<button type="button" class="avatar-choice ${avatar === selectedAvatar ? 'selected' : ''}" data-act="avatar" data-avatar="${avatar}" aria-label="Choose ${avatar} avatar" aria-pressed="${avatar === selectedAvatar}">${avatar}</button>`).join('');
   return `<div class="card center"><h1>Imagination Cards</h1>
   <p>The party game where you are the deck. Pick a name to start.</p>
   <input id="name" maxlength="16" placeholder="Your name" autocomplete="off">
+  <fieldset class="avatar-picker"><legend>Choose your avatar</legend><div class="avatar-choices">${choices}</div></fieldset>
   <div class="row"><button data-act="register">Register</button><button class="ghost" data-act="login">Log in</button></div>
   ${pendingRoom ? `<p>You were invited to room <span class="code">${esc(pendingRoom)}</span>. Register or log in to join.</p>` : ''}</div>`;
 }
 function homeHtml() {
-  return `<div class="card center"><h1>Hi, ${esc(me.name)}</h1>
+  return `<div class="card center"><h1>Hi, <span class="profile-avatar" aria-hidden="true">${esc(me.avatar || AVATARS[0])}</span> ${esc(me.name)}</h1>
   <p>${me.wins} wins in ${me.games} games</p>
   <button data-act="create" style="width:100%">Create a room</button>
   <p>or join with a code</p>
@@ -69,7 +75,7 @@ function homeHtml() {
 function roomHtml(s) {
   const isHost = s.hostId === s.you, isWriter = s.writerId === s.you;
   const writer = s.players.find((p) => p.id === s.writerId);
-  const wn = writer ? esc(writer.name) : '';
+  const wn = writer ? `${esc(writer.avatar || AVATARS[0])} ${esc(writer.name)}` : '';
   const timer = s.msLeft ? `<div class="timer" data-end="${Date.now() + s.msLeft}"></div>` : '';
   const banner = s.message ? `<div class="banner">${esc(s.message)}</div>` : '';
   const conn = s.players.filter((p) => p.connected);
@@ -99,15 +105,15 @@ function roomHtml(s) {
       s.options.map((o) => `<button class="opt" data-act="pick" data-id="${o.id}" ${isWriter ? '' : 'disabled'}>${esc(o.text)}</button>`).join('');
   } else if (s.phase === 'reveal') {
     const w = s.reveal.options.find((o) => o.id === s.reveal.optionId);
-    main = `<h2>${esc(w.name)} wins the round</h2><p class="sentence">${sentence(s.prompt, w.text)}</p>` +
-      s.reveal.options.map((o) => `<div class="opt ${o.id === w.id ? 'win' : ''}">${esc(o.text)}<small>${esc(o.name)}</small></div>`).join('') +
+    main = `<h2>${esc(w.avatar || AVATARS[0])} ${esc(w.name)} wins the round</h2><p class="sentence">${sentence(s.prompt, w.text)}</p>` +
+      s.reveal.options.map((o) => `<div class="opt ${o.id === w.id ? 'win' : ''}">${esc(o.text)}<small>${esc(o.avatar || AVATARS[0])} ${esc(o.name)}</small></div>`).join('') +
       (s.reveal.gameOver ? '<p class="big">That is the game!</p>' : '<p class="mute">Next round starting…</p>');
   } else if (s.phase === 'ended') {
-    main = `<h2>Game over</h2><p class="big">${esc(s.champion ? s.champion.name : '')} wins!</p>` +
+    main = `<h2>Game over</h2><p class="big">${esc(s.champion ? `${s.champion.avatar || AVATARS[0]} ${s.champion.name}` : '')} wins!</p>` +
       (isHost ? '<div class="row"><button data-act="again">Play again</button></div>' : '<p class="mute">Waiting for the host to start a new game…</p>');
   }
   const board = [...s.players].sort((a, b) => b.score - a.score).map((p) =>
-    `<li class="${p.connected ? '' : 'off'}"><span>${esc(p.name)}${p.id === s.hostId ? ' <span class="tag">host</span>' : ''}${p.id === s.writerId && ['writing', 'answering', 'judging'].includes(s.phase) ? ' <span class="tag">judge</span>' : ''}</span><b>${p.score}</b></li>`).join('');
+    `<li class="${p.connected ? '' : 'off'}"><span class="player-name"><span class="player-avatar" aria-hidden="true">${esc(p.avatar || AVATARS[0])}</span><span>${esc(p.name)}${p.id === s.hostId ? ' <span class="tag">host</span>' : ''}${p.id === s.writerId && ['writing', 'answering', 'judging'].includes(s.phase) ? ' <span class="tag">judge</span>' : ''}</span></span><b>${p.score}</b></li>`).join('');
   return `<header class="top"><div><span class="code">${s.code}</span> <span class="meta">${s.phase === 'lobby' ? '' : 'Round ' + s.round + ', first to ' + s.target}</span></div>
   <button class="ghost" data-act="leave">Leave room</button></header>
   <div class="grid"><section class="card">${main}</section><aside class="card"><h3>Players</h3><ul class="players">${board}</ul></aside></div>`;
@@ -137,7 +143,16 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b || b.tagName === 'SELECT') return;
   const a = b.dataset.act, inp = $('#inp');
-  if (a === 'register' || a === 'login') auth(a);
+  if (a === 'avatar') {
+    if (!AVATARS.includes(b.dataset.avatar)) return;
+    selectedAvatar = b.dataset.avatar;
+    document.querySelectorAll('.avatar-choice').forEach((choice) => {
+      const selected = choice.dataset.avatar === selectedAvatar;
+      choice.classList.toggle('selected', selected);
+      choice.setAttribute('aria-pressed', String(selected));
+    });
+  }
+  else if (a === 'register' || a === 'login') auth(a);
   else if (a === 'logout') logout();
   else if (a === 'create') socket.emit('room:create', null, err);
   else if (a === 'join') socket.emit('room:join', { code: $('#code').value }, err);
