@@ -109,14 +109,14 @@ function roomHtml(s) {
     const w = s.reveal.options.find((o) => o.id === s.reveal.optionId);
     main = `<h2>${esc(w.avatar || AVATARS[0])} ${esc(w.name)} wins the round</h2><p class="sentence">${sentence(s.prompt, w.text)}</p>` +
       s.reveal.options.map((o) => `<div class="opt ${o.id === w.id ? 'win' : ''}">${esc(o.text)}<small>${esc(o.avatar || AVATARS[0])} ${esc(o.name)}</small></div>`).join('') +
-      (s.reveal.gameOver ? '<p class="big">That is the game!</p>' : '<p class="mute">Next round starting…</p>`);
+      (s.reveal.gameOver ? '<p class="big">That is the game!</p>' : '<p class="mute">Next round starting…</p>');
   } else if (s.phase === 'ended') {
     main = `<h2>Game over</h2><p class="big">${esc(s.champion ? `${s.champion.avatar || AVATARS[0]} ${s.champion.name}` : '')} wins!</p>` +
-      (isHost ? '<div class="row"><button data-act="again">Play again</button></div>' : '<p class="mute">Waiting for the host to start a new game…</p>`);
+      (isHost ? '<div class="row"><button data-act="again">Play again</button></div>' : '<p class="mute">Waiting for the host to start a new game…</p>');
   }
   const board = [...s.players].sort((a, b) => b.score - a.score).map((p) =>
     `<li class="${p.connected ? '' : 'off'}"><span class="player-name"><span class="player-avatar" aria-hidden="true">${esc(p.avatar || AVATARS[0])}</span><span>${esc(p.name)}${p.id === s.hostId ? '<small class="tag"> Host</small>' : ''}</span></span><strong>${p.score}</strong></li>`).join('');
-  return `<header class="top"><div><span class="code">${esc(s.name)}</span> <span class="meta">${s.phase === 'lobby' ? '' : 'Round ' + s.round + ', first to ' + s.target}</span></div>
+  return `<header class="top"><div><span class="code" data-room-name="${esc(s.name)}">${esc(s.name)}</span> <span class="meta">${s.phase === 'lobby' ? '' : 'Round ' + s.round + ', first to ' + s.target}</span></div>
   <button class="ghost" data-act="leave">Leave room</button></header>
   <div class="grid"><section class="card">${main}</section><aside class="card"><h3>Players</h3><ul class="players">${board}</ul></aside></div>`;
 }
