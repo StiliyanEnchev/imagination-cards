@@ -23,6 +23,25 @@ const sentence = (prompt, fill) => {
   return esc(a) + (fill == null ? '<span class="blank">_____</span>' : '<span class="fill">' + esc(fill) + '</span>') + esc(rest.join('___'));
 };
 
+function openRules() {
+  const dialog = $('#rules-dialog');
+  if (dialog && !dialog.open) dialog.showModal();
+}
+function closeRules() {
+  const dialog = $('#rules-dialog');
+  if (dialog && dialog.open) dialog.close();
+}
+function howToPlay() {
+  return `<details class="how-to-play"><summary>How to play</summary>
+    <ol>
+      <li>The Prompt Writer writes a sentence with one blank.</li>
+      <li>Everyone else fills the blank anonymously.</li>
+      <li>The Prompt Writer picks the funniest answer to earn 1 point.</li>
+      <li>The role rotates. First to 5, 10 or 15 points wins.</li>
+    </ol>
+  </details>`;
+}
+
 function connect() {
   socket = io({ auth: { token } });
   socket.on('connect', () => {
@@ -54,9 +73,10 @@ if (token) api('/api/me', { token }).then((u) => { me = u; selectedAvatar = u.av
 else render();
 
 function authHtml() {
-  const choices = AVATARS.map((avatar) => `<button type="button" class="avatar-choice ${avatar === selectedAvatar ? 'selected' : ''}" data-act="avatar" data-avatar="${avatar}" aria-label="Choose avatar">${avatar}</button>`).join('');
+  const choices = AVATARS.map((avatar) => `<button type="button" class="avatar-choice ${avatar === selectedAvatar ? 'selected' : ''}" data-act="avatar" data-avatar="${avatar}" aria-label="Choose a ${avatar} avatar" aria-pressed="${avatar === selectedAvatar}">${avatar}</button>`).join('');
   return `<div class="card center"><h1>Imagination Cards</h1>
   <p>The party game where you are the deck. Pick a name to start.</p>
+  ${howToPlay()}
   <input id="name" maxlength="16" placeholder="Your name" autocomplete="off">
   <fieldset class="avatar-picker"><legend>Choose your avatar</legend><div class="avatar-choices">${choices}</div></fieldset>
   <div class="row"><button data-act="register">Register</button><button class="ghost" data-act="login">Log in</button></div>
@@ -65,6 +85,7 @@ function authHtml() {
 function homeHtml() {
   return `<div class="card center"><h1>Hi, <span class="profile-avatar" aria-hidden="true">${esc(me.avatar || AVATARS[0])}</span> ${esc(me.name)}</h1>
   <p>${me.wins} wins in ${me.games} games</p>
+  ${howToPlay()}
   <button data-act="create" style="width:100%">Create a room</button>
   <p>or join with a code or room name</p>
   <input id="code" maxlength="24" placeholder="ROOM NAME OR CODE" style="text-transform:uppercase;text-align:center">
@@ -115,9 +136,9 @@ function roomHtml(s) {
       (isHost ? '<div class="row"><button data-act="again">Play again</button></div>' : '<p class="mute">Waiting for the host to start a new game…</p>');
   }
   const board = [...s.players].sort((a, b) => b.score - a.score).map((p) =>
-    `<li class="${p.connected ? '' : 'off'}"><span class="player-name"><span class="player-avatar" aria-hidden="true">${esc(p.avatar || AVATARS[0])}</span><span>${esc(p.name)}${p.id === s.hostId ? '<small class="tag"> Host</small>' : ''}</span></span><strong>${p.score}</strong></li>`).join('');
+    `<li class="${p.connected ? '' : 'off'}"><span class="player-name"><span class="player-avatar" aria-hidden="true">${esc(p.avatar || AVATARS[0])}</span><span>${esc(p.name)}${p.id === s.hostId ? ' <span class="tag">HOST</span>' : ''}</span></span><strong>${p.score}</strong></li>`).join('');
   return `<header class="top"><div><span class="code" data-room-name="${esc(s.name)}">${esc(s.name)}</span> <span class="meta">${s.phase === 'lobby' ? '' : 'Round ' + s.round + ', first to ' + s.target}</span></div>
-  <button class="ghost" data-act="leave">Leave room</button></header>
+  <div class="room-actions"><button type="button" class="ghost" data-act="rules">Rules</button><button class="ghost" data-act="leave">Leave room</button></div></header>
   <div class="grid"><section class="card">${main}</section><aside class="card"><h3>Players</h3><ul class="players">${board}</ul></aside></div>`;
 }
 
@@ -150,6 +171,7 @@ app.addEventListener('click', (e) => {
   else if (a === 'create') socket.emit('room:create', null, err);
   else if (a === 'join') socket.emit('room:join', { code: $('#code').value, name: $('#code').value }, err);
   else if (a === 'leave') socket.emit('room:leave');
+  else if (a === 'rules') openRules();
   else if (a === 'start') socket.emit('game:start', null, err);
   else if (a === 'again') socket.emit('game:again');
   else if (a === 'copy') { $('#link').select(); navigator.clipboard && navigator.clipboard.writeText($('#link').value); toast('Invite link copied'); }
@@ -175,3 +197,13 @@ app.addEventListener('keydown', (e) => {
   else if (e.target.id === 'code') $('[data-act=join]').click();
   else if (e.target.id === 'inp') { e.preventDefault(); const b = $('[data-act=sendAnswer],[data-act=sendPrompt]'); if (b) b.click(); }
 });
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-close-rules]')) closeRules();
+});
+const rulesDialog = $('#rules-dialog');
+if (rulesDialog) {
+  rulesDialog.addEventListener('click', (e) => {
+    if (e.target === rulesDialog) closeRules();
+  });
+}
