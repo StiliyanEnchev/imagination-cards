@@ -3,10 +3,12 @@
   const button = document.querySelector('#music-toggle');
   if (!audio || !button) return;
 
-  const preferenceKey = 'imc_music_muted';
-  let muted = localStorage.getItem(preferenceKey) === 'true';
+  // Start unmuted on every page entry. A previous mute only applies until reload.
+  let muted = false;
   let autoplayBlocked = false;
-  audio.muted = muted;
+  audio.autoplay = true;
+  audio.loop = true;
+  audio.muted = false;
 
   function updateButton() {
     if (muted) {
@@ -29,22 +31,21 @@
       await audio.play();
       autoplayBlocked = false;
     } catch {
-      // Browsers often require a user gesture before playing audio.
+      // Browsers can block autoplay with sound until the player interacts.
       autoplayBlocked = true;
     }
     updateButton();
   }
 
   button.addEventListener('click', () => {
-    if (!muted && audio.paused) {
-      // The first click also starts playback if the browser blocked autoplay.
+    if (autoplayBlocked || audio.paused) {
+      muted = false;
+      audio.muted = false;
       playMusic();
       return;
     }
     muted = !muted;
     audio.muted = muted;
-    localStorage.setItem(preferenceKey, String(muted));
-    if (!muted) playMusic();
     updateButton();
   });
 
@@ -53,6 +54,16 @@
     updateButton();
   });
 
+  // Retry when the visitor first interacts; this satisfies autoplay policies
+  // in browsers that reject sound until a user gesture.
+  document.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('#music-toggle')) return;
+    if (autoplayBlocked && !muted) playMusic();
+  }, { once: true });
+  document.addEventListener('keydown', () => {
+    if (autoplayBlocked && !muted) playMusic();
+  }, { once: true });
+
   updateButton();
-  if (!muted) playMusic();
+  playMusic();
 })();
