@@ -8,7 +8,7 @@ const { DatabaseSync } = require('node:sqlite');
 const PORT = process.env.PORT || 3000;
 const WRITE_MS = 60000, ANSWER_MS = 20000, JUDGE_MS = 60000, REVEAL_MS = 7000;
 const MIN_PLAYERS = 3, MAX_PLAYERS = 10;
-const AVATARS = ['🦊', '🐸', '🐼', '🦉', '🐙', '����', '🐧', '🐻', '🐵', '🐱', '🐲', '🦖'];
+const AVATARS = ['🦊', '🐸', '🐼', '🦉', '🐙', '🦄', '🐧', '🐻', '🐵', '🐱', '🐲', '🦖'];
 const DEFAULT_AVATAR = AVATARS[0];
 
 // ---------- Database ----------
@@ -21,7 +21,6 @@ db.exec(`CREATE TABLE IF NOT EXISTS users (
   games INTEGER NOT NULL DEFAULT 0,
   avatar TEXT NOT NULL DEFAULT '${DEFAULT_AVATAR}'
 )`);
-// Add the avatar column to databases created before avatars were introduced.
 if (!db.prepare('PRAGMA table_info(users)').all().some((column) => column.name === 'avatar')) {
   db.exec(`ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT '${DEFAULT_AVATAR}'`);
 }
@@ -39,9 +38,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 const server = http.createServer(app);
 const io = new Server(server);
 
-const online = new Map();   // userId -> open socket count
-const rooms = new Map();    // code -> room
-const userRoom = new Map(); // userId -> code
+const online = new Map();
+const rooms = new Map();
+const userRoom = new Map();
 
 // ---------- Accounts ----------
 const validName = (n) => typeof n === 'string' && /^[\p{L}\p{N}_ -]{2,16}$/u.test(n.trim());
@@ -129,7 +128,7 @@ function nextWriter(room) {
   return null;
 }
 
-// ---------- Round flow: writing -> answering -> judging -> reveal ----------
+// ---------- Round flow ----------
 function startRound(room, msg) {
   if (connected(room).length < MIN_PLAYERS) return toLobby(room, 'Not enough players to continue.');
   const w = nextWriter(room);
@@ -156,10 +155,6 @@ function endAnswering(room) {
   const entries = shuffle([...room.answers.entries()]);
   if (!entries.length) return startRound(room, 'Nobody answered in time. New round.');
   room.shuffled = entries.map(([uid, text], i) => ({ id: i, uid, text }));
-  if (room.shuffled.length === 1) {
-    // With only one submitted answer, skip judging and award the round automatically.
-    return reveal(room, room.shuffled[0]);
-  }
   room.phase = 'judging';
   at(room, JUDGE_MS, () => startRound(room, 'The judge ran out of time. New round.'));
   broadcast(room);
@@ -299,7 +294,7 @@ io.on('connection', (socket) => {
   socket.on('prompt:submit', (data, cb) => {
     const r = myRoom();
     if (!r || r.phase !== 'writing' || r.writerId !== user.id) return;
-    let text = String((data && data.text) || '').trim().replace(/_{3,}/g, '___');
+    const text = String((data && data.text) || '').trim().replace(/_{3,}/g, '___');
     if (text.length < 5 || text.length > 200) return reply(cb, { error: 'Write between 5 and 200 characters.' });
     if (text.split('___').length - 1 !== 1) return reply(cb, { error: 'Use exactly one blank: ___' });
     r.prompt = text;
@@ -310,6 +305,7 @@ io.on('connection', (socket) => {
   socket.on('answer:submit', (data, cb) => {
     const r = myRoom();
     if (!r || r.phase !== 'answering' || r.writerId === user.id) return;
+    if (r.answers.has(user.id)) return reply(cb, { error: 'Answer already sent.' });
     const text = String((data && data.text) || '').trim();
     if (!text || text.length > 60) return reply(cb, { error: 'Answer must be 1 to 60 characters.' });
     r.answers.set(user.id, text);
@@ -329,7 +325,7 @@ io.on('connection', (socket) => {
     const c = (online.get(user.id) || 1) - 1;
     if (c > 0) return online.set(user.id, c);
     online.delete(user.id);
-    setTimeout(() => { // grace period so page refreshes don't kick people
+    setTimeout(() => {
       if (online.get(user.id)) return;
       const r = myRoom();
       const p = r && r.players.find((x) => x.id === user.id);

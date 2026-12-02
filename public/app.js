@@ -56,7 +56,7 @@ else render();
 
 // ---------- Views ----------
 function authHtml() {
-  const choices = AVATARS.map((avatar) => `<button type="button" class="avatar-choice ${avatar === selectedAvatar ? 'selected' : ''}" data-act="avatar" data-avatar="${avatar}" aria-label="Choose ${avatar} avatar" aria-pressed="${avatar === selectedAvatar}">${avatar}</button>`).join('');
+  const choices = AVATARS.map((avatar) => `<button type="button" class="avatar-choice ${avatar === selectedAvatar ? 'selected' : ''}" data-act="avatar" data-avatar="${avatar}" aria-label="Choose avatar">${avatar}</button>`).join('');
   return `<div class="card center"><h1>Imagination Cards</h1>
   <p>The party game where you are the deck. Pick a name to start.</p>
   <input id="name" maxlength="16" placeholder="Your name" autocomplete="off">
@@ -97,9 +97,13 @@ function roomHtml(s) {
     const need = conn.filter((p) => p.id !== s.writerId), done = need.filter((p) => p.answered).length;
     main = `${timer}<h2>Fill the blank</h2><p class="sentence">${sentence(s.prompt)}</p>` + (isWriter
       ? `<p class="mute">You are the judge this round. Answers in: ${done}/${need.length}</p>`
-      : `<textarea id="inp" maxlength="60" style="min-height:64px" placeholder="Your answer"></textarea>
-      <div class="row"><button data-act="sendAnswer">${s.myAnswer ? 'Update answer' : 'Send answer'}</button></div>
-      <p class="mute">${s.myAnswer ? 'Sent. You can still change it. ' : ''}Answers in: ${done}/${need.length}</p>`);
+      : s.myAnswer
+        ? `<textarea id="inp" maxlength="60" style="min-height:64px" readonly>${esc(s.myAnswer)}</textarea>
+           <div class="row"><button class="ghost" disabled>Sent</button></div>
+           <p class="mute">Answers in: ${done}/${need.length}</p>`
+        : `<textarea id="inp" maxlength="60" style="min-height:64px" placeholder="Your answer"></textarea>
+           <div class="row"><button data-act="sendAnswer">Send answer</button></div>
+           <p class="mute">Answers in: ${done}/${need.length}</p>`);
   } else if (s.phase === 'judging') {
     main = `${timer}<h2>${isWriter ? 'Pick the winner' : wn + ' is choosing…'}</h2><p class="sentence">${sentence(s.prompt)}</p>` +
       s.options.map((o) => `<button class="opt" data-act="pick" data-id="${o.id}" ${isWriter ? '' : 'disabled'}>${esc(o.text)}</button>`).join('');
@@ -113,7 +117,7 @@ function roomHtml(s) {
       (isHost ? '<div class="row"><button data-act="again">Play again</button></div>' : '<p class="mute">Waiting for the host to start a new game…</p>');
   }
   const board = [...s.players].sort((a, b) => b.score - a.score).map((p) =>
-    `<li class="${p.connected ? '' : 'off'}"><span class="player-name"><span class="player-avatar" aria-hidden="true">${esc(p.avatar || AVATARS[0])}</span><span>${esc(p.name)}${p.id === s.hostId ? ' <span class="tag">host</span>' : ''}${p.id === s.writerId && ['writing', 'answering', 'judging'].includes(s.phase) ? ' <span class="tag">judge</span>' : ''}</span></span><b>${p.score}</b></li>`).join('');
+    `<li class="${p.connected ? '' : 'off'}"><span class="player-name"><span class="player-avatar" aria-hidden="true">${esc(p.avatar || AVATARS[0])}</span><span>${esc(p.name)}${p.id === s.hostId ? '<small class="tag"> Host</small>' : ''}</span></span><strong>${p.score}</strong></li>`).join('');
   return `<header class="top"><div><span class="code">${s.code}</span> <span class="meta">${s.phase === 'lobby' ? '' : 'Round ' + s.round + ', first to ' + s.target}</span></div>
   <button class="ghost" data-act="leave">Leave room</button></header>
   <div class="grid"><section class="card">${main}</section><aside class="card"><h3>Players</h3><ul class="players">${board}</ul></aside></div>`;
@@ -126,10 +130,7 @@ function render() {
   app.innerHTML = !me ? authHtml() : state ? roomHtml(state) : homeHtml();
   app.dataset.key = key;
   const inp = $('#inp');
-  if (inp) {
-    if (saved) { inp.value = saved.v; if (saved.f) inp.focus(); }
-    else if (state && state.myAnswer) inp.value = state.myAnswer;
-  }
+  if (inp && state && state.myAnswer && state.phase === 'answering') inp.value = state.myAnswer;
   tick(); tickTimer = setInterval(tick, 250);
 }
 function tick() {
@@ -166,7 +167,13 @@ app.addEventListener('click', (e) => {
     inp.value = inp.value.slice(0, i) + '___' + inp.value.slice(inp.selectionEnd ?? i); inp.focus();
   }
   else if (a === 'sendPrompt') socket.emit('prompt:submit', { text: inp.value }, err);
-  else if (a === 'sendAnswer') socket.emit('answer:submit', { text: inp.value }, (r) => { err(r); if (r && r.ok) toast('Answer sent'); });
+  else if (a === 'sendAnswer') {
+    if (state && state.myAnswer) return;
+    socket.emit('answer:submit', { text: inp.value }, (r) => {
+      if (r && r.error) return err(r);
+      if (r && r.ok) toast('Answer sent');
+    });
+  }
   else if (a === 'pick') socket.emit('judge:pick', { id: Number(b.dataset.id) });
 });
 app.addEventListener('change', (e) => { if (e.target.dataset.act === 'target') socket.emit('room:target', Number(e.target.value)); });
