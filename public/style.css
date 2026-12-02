@@ -1,10 +1,10 @@
- :root{--bg:#101820;--panel:#1a2633;--panel2:#233345;--ink:#f3f1ea;--mute:#93a3b5;--gold:#ffc93c;--pink:#ff6b9a;--ok:#5fd6a0;--r:14px}
+:root{--bg:#101820;--panel:#1a2633;--panel2:#233345;--ink:#f3f1ea;--mute:#93a3b5;--gold:#ffc93c;--pink:#ff6b9a;--ok:#5fd6a0;--r:14px}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{margin:0;min-height:100vh;background-color:var(--bg);background-image:linear-gradient(rgba(16,24,32,.18),rgba(16,24,32,.18)),url('/background.png');background-size:cover;background-position:center center;background-repeat:no-repeat;background-attachment:fixed;color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 #app{max-width:980px;margin:0 auto;padding:20px 16px 60px}
 h1,h2,h3{margin:0 0 .5em;line-height:1.2}
 h1{font:700 2.4rem/1.1 Georgia,serif}
-.card{background:var(--panel);border-radius:var(--r);padding:20px}
+.card{background:rgba(26,38,51,.94);border-radius:var(--r);padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.28);backdrop-filter:blur(2px)}
 .center{max-width:420px;margin:12vh auto 0;text-align:center}
 .center p{color:var(--mute)}
 input,textarea,select{width:100%;padding:12px 14px;border-radius:10px;border:2px solid var(--panel2);background:#0d141b;color:var(--ink);font:inherit}
@@ -19,7 +19,7 @@ header.top{display:flex;justify-content:space-between;align-items:center;gap:12p
 header.top .meta{color:var(--mute)}
 .code{font:700 1.1rem ui-monospace,monospace;background:var(--panel2);padding:4px 10px;border-radius:8px;color:var(--gold)}
 .grid{display:grid;grid-template-columns:1fr 260px;gap:16px}
-@media(max-width:760px){.grid{grid-template-columns:1fr}}
+@media(max-width:760px){.grid{grid-template-columns:1fr}body{background-attachment:scroll;background-position:58% center}}
 .sentence{font:400 1.7rem/1.4 Georgia,serif;margin:8px 0 16px}
 .blank{display:inline-block;min-width:4ch;border-bottom:3px solid var(--pink);color:transparent;margin:0 4px}
 .fill{color:var(--pink);font-weight:700;border-bottom:3px solid var(--pink);padding:0 4px}
