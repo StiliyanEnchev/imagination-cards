@@ -181,6 +181,10 @@ function endAnswering(room) {
   const entries = shuffle([...room.answers.entries()]);
   if (!entries.length) return startRound(room, 'Nobody answered in time. New round.');
   room.shuffled = entries.map(([uid, text], i) => ({ id: i, uid, text }));
+  if (room.shuffled.length === 1) {
+    reveal(room, room.shuffled[0]);
+    return;
+  }
   room.phase = 'judging';
   at(room, JUDGE_MS, () => startRound(room, 'The judge ran out of time. New round.'));
   broadcast(room);
