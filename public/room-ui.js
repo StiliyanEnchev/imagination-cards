@@ -11,25 +11,31 @@ const animals = [
   'trout', 'turkey', 'turtle', 'viper', 'walrus', 'weasel', 'whale', 'wolf', 'wombat', 'yak', 'zebra'
 ];
 
+// Keep names stable for a room for the lifetime of this page, even as players join.
+const namesByCode = new Map();
 function updateRoomHeader() {
   const roomLabel = document.querySelector('header.top .code');
   if (!roomLabel) return;
 
-  // Keep the server's stable invite code internally, but show a friendly name.
   const roomCode = roomLabel.dataset.roomCode || roomLabel.textContent.trim();
   roomLabel.dataset.roomCode = roomCode;
-  let hash = 0;
-  for (const char of roomCode) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  const playerCount = document.querySelectorAll('.players li:not(.off)').length;
-  roomLabel.textContent = `${animals[hash % animals.length]}brain${playerCount}`;
+  if (!namesByCode.has(roomCode)) {
+    let hash = 0;
+    for (const char of roomCode) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    const initialPlayerCount = document.querySelectorAll('.players li:not(.off)').length;
+    namesByCode.set(roomCode, `${animals[hash % animals.length]}brain${initialPlayerCount}`);
+  }
+  const roomName = namesByCode.get(roomCode);
+  if (roomLabel.textContent !== roomName) roomLabel.textContent = roomName;
   roomLabel.title = 'Room name. Share the invite link to let friends join.';
-  roomLabel.setAttribute('aria-label', `Room ${roomLabel.textContent}`);
+  roomLabel.setAttribute('aria-label', `Room ${roomName}`);
 
   const round = document.querySelector('header.top .meta');
   if (round) {
     round.classList.add('round-badge');
-    round.textContent = round.textContent.trim().replace(', first to ', ' · First to ');
-    round.hidden = !round.textContent;
+    const displayText = round.textContent.trim().replace(/,\s*first to\s*/i, ' · First to ');
+    if (round.textContent !== displayText) round.textContent = displayText;
+    round.hidden = !displayText;
   }
 }
 
