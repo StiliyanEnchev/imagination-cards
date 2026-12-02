@@ -6,7 +6,7 @@ const { Server } = require('socket.io');
 const { DatabaseSync } = require('node:sqlite');
 
 const PORT = process.env.PORT || 3000;
-const WRITE_MS = 60000, ANSWER_MS = 20000, JUDGE_MS = 60000, REVEAL_MS = 7000;
+const WRITE_MS = 40000, ANSWER_MS = 20000, JUDGE_MS = 45000, REVEAL_MS = 7000;
 const MIN_PLAYERS = 3, MAX_PLAYERS = 10;
 const AVATARS = ['🦊', '🐸', '🐼', '🦉', '🐙', '🦄', '🐧', '🐻', '🐵', '🐱', '🐲', '🦖'];
 const DEFAULT_AVATAR = AVATARS[0];
@@ -88,9 +88,7 @@ function makeRoomName(code) {
   let name = base;
   let suffix = 1;
   for (const room of rooms.values()) {
-    if (room.name === name) {
-      name = `${base}${suffix++}`;
-    }
+    if (room.name === name) name = `${base}${suffix++}`;
   }
   return name;
 }
@@ -280,9 +278,7 @@ io.on('connection', (socket) => {
   socket.on('room:join', (data, cb) => {
     const lookup = String((data && (data.code || data.name)) || '').trim().toUpperCase();
     let room = rooms.get(lookup);
-    if (!room) {
-      room = [...rooms.values()].find((candidate) => candidate.name.toUpperCase() === lookup);
-    }
+    if (!room) room = [...rooms.values()].find((candidate) => candidate.name.toUpperCase() === lookup);
     if (!room) return reply(cb, { error: 'Room not found. Check the name or code.' });
     const old = myRoom();
     if (old && old !== room) leaveRoom(old, user.id);
