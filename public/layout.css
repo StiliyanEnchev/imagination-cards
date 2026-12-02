@@ -1,4 +1,26 @@
-#app{width:100%;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center}
-#app>.grid{align-items:center}
-.center{margin:0 auto}
-@media(max-width:760px){#app{padding-top:16px;padding-bottom:76px}#app>.grid{align-items:stretch}}
+/* Center the complete room screen in the available viewport. Safe centering
+   keeps tall game screens scrollable instead of clipping their top edge. */
+#app:has(> header.top):has(> .grid){
+  width:100%;
+  min-height:100vh;
+  min-height:100svh;
+  display:flex;
+  flex-direction:column;
+  justify-content:safe center;
+  padding-top:24px;
+  padding-bottom:24px;
+}
+#app:has(> header.top):has(> .grid) > header.top,
+#app:has(> header.top):has(> .grid) > .grid{
+  width:100%;
+}
+#app:has(> header.top):has(> .grid) > .grid{align-items:center}
+#app>.center{margin:0 auto}
+@media(max-width:760px){
+  #app:has(> header.top):has(> .grid){
+    min-height:100vh;
+    min-height:100svh;
+    padding:16px 16px 76px;
+  }
+  #app:has(> header.top):has(> .grid) > .grid{align-items:stretch}
+}
