@@ -1,9 +1,10 @@
-// Improve the prompt editor's blank insertion without disturbing the rest of the app.
+// Capture the click before app.js handles it, so its original blank action
+// cannot run first and cause this handler to reject the newly inserted blank.
 document.addEventListener('click', (event) => {
-  const button = event.target.closest('[data-act="blank"]');
+  const target = event.target instanceof Element ? event.target : event.target.parentElement;
+  const button = target && target.closest('[data-act="blank"]');
   if (!button) return;
 
-  // Replace the app's original click handler for this one action.
   event.preventDefault();
   event.stopImmediatePropagation();
 
@@ -24,12 +25,12 @@ document.addEventListener('click', (event) => {
   const end = input.selectionEnd ?? start;
   const before = input.value.slice(0, start);
   const after = input.value.slice(end);
-  const leadingSpace = before && !/\s$/.test(before) ? ' ' : '';
-  const trailingSpace = after && !/^\s/.test(after) ? ' ' : '';
-  const blank = leadingSpace + '___' + trailingSpace;
+  const prefix = before && !/\s$/.test(before) ? ' ' : '';
+  const suffix = after && !/^\s/.test(after) ? ' ' : '';
+  const inserted = prefix + '___' + suffix;
 
-  input.value = before + blank + after;
-  const caret = start + leadingSpace.length + 3;
+  input.setRangeText(inserted, start, end, 'end');
   input.focus();
+  const caret = start + prefix.length + 3;
   input.setSelectionRange(caret, caret);
-});
+}, true);
