@@ -12,11 +12,24 @@
 <body>
 <div id="app"></div>
 <div id="toast" role="status"></div>
+<dialog id="rules-dialog" aria-labelledby="rules-title">
+  <div class="rules-modal">
+    <h2 id="rules-title">How to play</h2>
+    <ol>
+      <li><strong>Write a prompt:</strong> The Prompt Writer has 40 seconds to write a sentence with one blank, such as “My secret talent is ___”.</li>
+      <li><strong>Fill the blank:</strong> Everyone else has 20 seconds to submit an answer. Answers are anonymous.</li>
+      <li><strong>Choose a winner:</strong> The Prompt Writer has 45 seconds to pick the funniest answer. That player earns 1 point.</li>
+      <li><strong>Keep going:</strong> The role rotates each round. The first player to reach 5, 10 or 15 points wins.</li>
+    </ol>
+    <p class="mute">You need 3–10 players. Share the room link before starting.</p>
+    <button type="button" class="rules-close" data-close-rules>Close</button>
+  </div>
+</dialog>
 <button id="music-toggle" type="button" aria-label="Play background music" aria-pressed="false">▶ Play music</button>
 <audio id="background-music" src="/andriih-playful-playful-music-614070.mp3" loop preload="auto"></audio>
 <script src="/socket.io/socket.io.js"></script>
 <script src="music.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 <script src="blank-spacing.js?v=3"></script>
 <script src="room-ui.js?v=7"></script>
 </body>
