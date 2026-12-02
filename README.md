@@ -1,5 +1,7 @@
 # Imagination Cards
 
+[**Play the live game**](https://imagination-cards.onrender.com/)
+
 A Cards Against Humanity-style party game where the players write the cards.
 
 **How a round works**
@@ -24,6 +26,8 @@ Create a room, click **Copy** in the waiting room, and send the invite link. Fri
 1. Push this repo to GitHub.
 2. On render.com: New > Web Service > pick the repo.
 3. Build command `npm install`, start command `npm start`, plan Free.
+
+Live app: [https://imagination-cards.onrender.com/](https://imagination-cards.onrender.com/)
 
 Notes for the free plan: the server sleeps after ~15 min idle (first visit takes ~30s to wake), and the disk is wiped on redeploy/restart, so user accounts and win counts reset. Games in progress live in memory, so a restart ends them. For permanent accounts, use a host with a persistent disk and set `DB_PATH` to a file on it.
 
