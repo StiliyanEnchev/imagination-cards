@@ -6,9 +6,9 @@ const { Server } = require('socket.io');
 const { DatabaseSync } = require('node:sqlite');
 
 const PORT = process.env.PORT || 3000;
-const WRITE_MS = 60000, ANSWER_MS = 60000, JUDGE_MS = 60000, REVEAL_MS = 7000;
+const WRITE_MS = 60000, ANSWER_MS = 20000, JUDGE_MS = 60000, REVEAL_MS = 7000;
 const MIN_PLAYERS = 3, MAX_PLAYERS = 10;
-const AVATARS = ['🦊', '🐸', '🐼', '🦉', '🐙', '🦄', '🐧', '🐻', '🐵', '🐱', '🐲', '🦖'];
+const AVATARS = ['🦊', '🐸', '🐼', '🦉', '🐙', '����', '🐧', '🐻', '🐵', '🐱', '🐲', '🦖'];
 const DEFAULT_AVATAR = AVATARS[0];
 
 // ---------- Database ----------
@@ -156,6 +156,10 @@ function endAnswering(room) {
   const entries = shuffle([...room.answers.entries()]);
   if (!entries.length) return startRound(room, 'Nobody answered in time. New round.');
   room.shuffled = entries.map(([uid, text], i) => ({ id: i, uid, text }));
+  if (room.shuffled.length === 1) {
+    // With only one submitted answer, skip judging and award the round automatically.
+    return reveal(room, room.shuffled[0]);
+  }
   room.phase = 'judging';
   at(room, JUDGE_MS, () => startRound(room, 'The judge ran out of time. New round.'));
   broadcast(room);
