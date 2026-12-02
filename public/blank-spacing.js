@@ -1,5 +1,5 @@
-// Capture the click before app.js handles it, so its original blank action
-// cannot run first and cause this handler to reject the newly inserted blank.
+// Capture the click before app.js handles it, so the original handler cannot
+// block insertion or leave a manually typed blank without the required spaces.
 document.addEventListener('click', (event) => {
   const target = event.target instanceof Element ? event.target : event.target.parentElement;
   const button = target && target.closest('[data-act="blank"]');
@@ -10,7 +10,9 @@ document.addEventListener('click', (event) => {
 
   const input = document.querySelector('#inp');
   if (!input) return;
-  if (input.value.includes('___')) {
+
+  const matches = [...input.value.matchAll(/___/g)];
+  if (matches.length > 1) {
     const toast = document.querySelector('#toast');
     if (toast) {
       toast.textContent = 'One blank is enough.';
@@ -21,16 +23,27 @@ document.addEventListener('click', (event) => {
     return;
   }
 
-  const start = input.selectionStart ?? input.value.length;
-  const end = input.selectionEnd ?? start;
-  const before = input.value.slice(0, start);
-  const after = input.value.slice(end);
-  const prefix = before && !/\s$/.test(before) ? ' ' : '';
-  const suffix = after && !/^\s/.test(after) ? ' ' : '';
-  const inserted = prefix + '___' + suffix;
+  let nextValue;
+  let blankIndex;
+  if (matches.length === 1) {
+    // Repair an existing blank too: normalize whitespace on both sides to one
+    // space, including when only one side was missing a space.
+    blankIndex = matches[0].index;
+    const before = input.value.slice(0, blankIndex).replace(/\s+$/, '');
+    const after = input.value.slice(blankIndex + 3).replace(/^\s+/, '');
+    nextValue = before + ' ___ ' + after;
+    blankIndex = before.length + 1;
+  } else {
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const before = input.value.slice(0, start).replace(/\s+$/, '');
+    const after = input.value.slice(end).replace(/^\s+/, '');
+    nextValue = before + ' ___ ' + after;
+    blankIndex = before.length + 1;
+  }
 
-  input.setRangeText(inserted, start, end, 'end');
+  input.value = nextValue;
   input.focus();
-  const caret = start + prefix.length + 3;
+  const caret = blankIndex + 3;
   input.setSelectionRange(caret, caret);
-}, true);
+});
