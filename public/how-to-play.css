@@ -1,4 +1,10 @@
 /* Preserve the centered card; make the How to play control a comfortably sized gold button. */
 .center{max-width:420px!important;margin:12vh auto 0!important;padding:20px!important}
 @media(max-width:600px){.center{margin:5vh auto 0!important;padding:20px!important}}
-button.how-to-play-trigger{display:block;width:min(260px,75%);margin:18px auto;background:var(--gold);color:#1b1400}
+button.how-to-play-trigger {
+  display: block;
+  width: 100%;
+  margin: 18px 0;
+  background: var(--gold);
+  color: #1b1400;
+}
