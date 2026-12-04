@@ -1,8 +1,7 @@
-// Replace the inline disclosure with a centered ghost-style button that opens the shared rules dialog.
+// Replace the inline disclosure with a compact, centered gold button that opens the shared rules dialog.
 function makeRulesButton(details) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'ghost';
   button.dataset.act = 'rules';
   button.textContent = 'How to play';
   button.setAttribute('aria-haspopup', 'dialog');
