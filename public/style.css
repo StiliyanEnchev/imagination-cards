@@ -18,3 +18,10 @@ input,textarea,select{width:100%;padding:12px 14px;border-radius:10px;border:2px
 .center .how-to-play[open] ol{display:block}
 @media(max-width:600px){.center{margin:4vh auto 0;padding:22px 18px}.center .how-to-play ol{left:-8px;right:-8px}}
 
+@media (max-width: 760px) {
+  body {
+    background-image:
+      linear-gradient(rgba(16, 24, 32, .18), rgba(16, 24, 32, .18)),
+      url('/background-mobile.png');
+  }
+}
