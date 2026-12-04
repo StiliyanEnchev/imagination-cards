@@ -1,5 +1,5 @@
-// Replace the inline disclosure with a button that uses the same shared rules dialog
-// and the same ghost-button styling as the Rules control in the room header.
+// Replace the inline disclosure with a button that opens the shared rules dialog.
+// Use a distinct global name because app.js already declares `app` at top level.
 function makeRulesButton(details) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -14,9 +14,9 @@ function replaceInlineRules() {
   document.querySelectorAll('#app details.how-to-play').forEach(makeRulesButton);
 }
 
-const app = document.querySelector('#app');
-if (app) {
+const howToPlayAppRoot = document.querySelector('#app');
+if (howToPlayAppRoot) {
   const observer = new MutationObserver(replaceInlineRules);
-  observer.observe(app, { childList: true, subtree: true });
+  observer.observe(howToPlayAppRoot, { childList: true, subtree: true });
   replaceInlineRules();
 }
