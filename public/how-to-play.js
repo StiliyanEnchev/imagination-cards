@@ -1,13 +1,11 @@
-// Replace the inline disclosure with a compact, centered gold button that opens the shared rules dialog.
+// Replace the inline disclosure with a gold button that opens the shared rules dialog.
 function makeRulesButton(details) {
   const button = document.createElement('button');
   button.type = 'button';
+  button.className = 'how-to-play-trigger';
   button.dataset.act = 'rules';
   button.textContent = 'How to play';
   button.setAttribute('aria-haspopup', 'dialog');
-  button.style.display = 'block';
-  button.style.width = 'auto';
-  button.style.margin = '18px auto';
   details.replaceWith(button);
 }
 
